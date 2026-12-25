@@ -69,7 +69,7 @@ export const HUD = {
 
     // ---------- top-right: objective + day dial ----------
     this._objective(ctx, w, h, G);
-    this._dial(ctx, w - 58, 64, 34, G);
+    this._dial(ctx, w - 58, 98, 34, G);
 
     // ---------- bottom-left: inventory ----------
     this._inventory(ctx, 14, h - 66, surv, boma);

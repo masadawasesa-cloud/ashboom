@@ -26,8 +26,9 @@ function strokeSeg(ctx, x1, y1, x2, y2, w, color){
 
 /* ---------------- tiles ---------------- */
 function diamond(ctx, fill, stroke){
+  // overfill past the canvas edge so neighbouring tiles share pixels — no seam grid
   ctx.beginPath();
-  ctx.moveTo(32, 1); ctx.lineTo(63, 16); ctx.lineTo(32, 31); ctx.lineTo(1, 16);
+  ctx.moveTo(32, -2); ctx.lineTo(66, 16); ctx.lineTo(32, 34); ctx.lineTo(-2, 16);
   ctx.closePath();
   ctx.fillStyle = fill; ctx.fill();
   if (stroke){ ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
@@ -35,11 +36,20 @@ function diamond(ctx, fill, stroke){
 function makeTile(kind, v){
   const c = cv(64, 32), x = c.getContext('2d'), rnd = mulberry32(kind.length * 977 + v * 31 + 5);
   if (kind === 'ash'){
-    diamond(x, v % 2 ? PAL.ash : PAL.ashLight);
+    diamond(x, PAL.ash);
+    // large soft blotches — organic drift instead of a checkerboard
+    for (let i = 0; i < 3; i++){
+      x.globalAlpha = 0.10 + rnd() * 0.08;
+      x.fillStyle = rnd() > 0.5 ? PAL.ashLight : PAL.ashDark;
+      x.beginPath();
+      x.ellipse(rnd() * 64, rnd() * 32, 10 + rnd() * 16, 5 + rnd() * 8, rnd() * 3, 0, TAU);
+      x.fill();
+    }
+    x.globalAlpha = 1;
     speckle(x, 64, 32, 46, PAL.ashDark, 0.5, rnd, 1.1);
     speckle(x, 64, 32, 14, '#b7b4ad', 0.5, rnd, 0.9);
-    if (v === 2){ strokeSeg(x, 12, 20, 40, 24, 'rgba(90,86,80,0.35)'); }
-    if (v === 3){ strokeSeg(x, 30, 8, 36, 14, 1.5, 'rgba(120,110,96,0.5)'); strokeSeg(x, 36, 14, 33, 20, 1.5, 'rgba(120,110,96,0.5)'); }
+    // (no directional strokes — they clumped into visible patches once variants
+    //  were chosen by smooth noise; blotches + speckle carry the texture)
   } else if (kind === 'grass'){
     diamond(x, PAL.grass);
     speckle(x, 64, 32, 40, PAL.grassDark, 0.55, rnd, 1.2);
@@ -61,15 +71,15 @@ function makeTile(kind, v){
   } else if (kind === 'road'){
     diamond(x, PAL.road);
     speckle(x, 64, 32, 30, '#9a9384', 0.5, rnd, 1.1);
-    strokeSeg(x, 16, 6, 34, 28, 3, 'rgba(140,132,118,0.55)');   // wheel rut
-    strokeSeg(x, 30, 4, 48, 26, 3, 'rgba(140,132,118,0.45)');
+    strokeSeg(x, 16, 6, 34, 28, 3, 'rgba(140,132,118,0.12)');   // wheel rut (subtle)
+    strokeSeg(x, 30, 4, 48, 26, 3, 'rgba(140,132,118,0.10)');
   } else if (kind === 'dirt'){
     diamond(x, PAL.dirt);
     speckle(x, 64, 32, 36, '#7b7264', 0.5, rnd, 1.2);
   } else if (kind === 'shore'){
     diamond(x, PAL.shore);
     speckle(x, 64, 32, 30, '#8d8474', 0.5, rnd, 1.1);
-    strokeSeg(x, 8, 18, 50, 14, 1.5, 'rgba(110,104,92,0.5)');
+    strokeSeg(x, 8, 18, 50, 14, 1.5, 'rgba(110,104,92,0.24)');
   } else if (kind === 'plank'){
     diamond(x, PAL.wood);
     for (let i = 0; i < 5; i++) strokeSeg(x, 4 + i * 12, 2, 20 + i * 12, 30, 1, 'rgba(60,48,38,0.55)');
@@ -106,9 +116,11 @@ function drawTree(v, petrified = false){
   const W = 120 + rnd() * 40, H = 150 + rnd() * 55;
   const c = cv(W, H), x = c.getContext('2d');
   const bx = W / 2, by = H - 6;
+  const depth = petrified ? 5 : 4;
   const pass = (col, dw) => {
     x.strokeStyle = col;
-    branch(x, bx, by, -Math.PI / 2 + (rnd() - 0.5) * 0.3, 38 + rnd() * 16, 7 + dw, 4, rnd);
+    branch(x, bx, by, -Math.PI / 2 + (rnd() - 0.5) * 0.3, 38 + rnd() * 16,
+           (petrified ? 9 : 7) + dw, depth, rnd);
   };
   const outline = petrified ? 'rgba(70,66,60,0.9)' : 'rgba(40,34,28,0.85)';
   pass(outline, 3);                                   // outline pass
@@ -116,6 +128,36 @@ function drawTree(v, petrified = false){
   pass(petrified ? '#a8a49c' : '#5c5148', 0);
   pass(petrified ? '#c2beb6' : '#6e6255', -1.5);
   x.restore();
+  // living canopy — a tree must read as a mass, not a stick
+  if (!petrified){
+    const crowns = [];
+    const nC = 4 + (v % 2);
+    for (let i = 0; i < nC; i++){
+      const px = bx + (rnd() - 0.5) * W * 0.55;
+      const py = by - H * (0.52 + rnd() * 0.34);
+      const r = W * (0.15 + rnd() * 0.1);
+      crowns.push([px, py, r]);
+    }
+    x.fillStyle = 'rgba(38,40,32,0.9)';               // canopy outline
+    for (const [px, py, r] of crowns){
+      x.beginPath(); x.ellipse(px, py, r + 2.5, r * 0.86 + 2.5, 0, 0, TAU); x.fill();
+    }
+    for (const [px, py, r] of crowns){
+      const g = x.createRadialGradient(px - r * 0.3, py - r * 0.4, r * 0.15, px, py, r);
+      g.addColorStop(0, '#767d68'); g.addColorStop(1, '#575e4e');
+      x.fillStyle = g;
+      x.beginPath(); x.ellipse(px, py, r, r * 0.86, 0, 0, TAU); x.fill();
+      for (let i = 0; i < 10; i++){                    // leaf glints
+        const a = rnd() * TAU, rr = rnd() * r * 0.8;
+        x.globalAlpha = 0.5;
+        x.fillStyle = '#8a9178';
+        x.beginPath();
+        x.ellipse(px + Math.cos(a) * rr, py + Math.sin(a) * rr * 0.8, 2.4, 1.6, a, 0, TAU);
+        x.fill();
+        x.globalAlpha = 1;
+      }
+    }
+  }
   // bark cracks / petrification veins
   x.strokeStyle = petrified ? 'rgba(90,88,84,0.7)' : 'rgba(50,44,36,0.6)';
   x.lineWidth = 1;
@@ -129,6 +171,43 @@ function drawTree(v, petrified = false){
     speckle(x, W, H, 24, '#d8d5cf', 0.5, rnd, 1.1);
   }
   return { c, anchor: [bx, H] };
+}
+function drawTuft(v){
+  const rnd = mulberry32(v * 37 + 5);
+  const W = 34, H = 24, c = cv(W, H), x = c.getContext('2d');
+  const cx = W / 2, cy = H - 4;
+  x.lineCap = 'round';
+  for (let i = 0; i < 7; i++){
+    const bx = cx + (rnd() - 0.5) * 20;
+    x.strokeStyle = i % 2 ? '#8a836a' : '#7e7768';
+    x.lineWidth = 1.6;
+    x.beginPath(); x.moveTo(bx, cy);
+    x.quadraticCurveTo(bx + (rnd() - 0.5) * 6, cy - 8 - rnd() * 4,
+                       bx + (rnd() - 0.5) * 10, cy - 12 - rnd() * 6);
+    x.stroke();
+  }
+  if (v){ x.fillStyle = '#b0a99a'; x.beginPath(); x.arc(cx + 4, cy - 14, 1.7, 0, TAU); x.fill(); }
+  return { c, anchor: [cx, H] };
+}
+function drawLog(){
+  const W = 64, H = 26, c = cv(W, H), x = c.getContext('2d');
+  const cy = H - 7;
+  const g = x.createLinearGradient(0, cy - 9, 0, cy + 5);
+  g.addColorStop(0, '#7d6a55'); g.addColorStop(1, '#5f5040');
+  x.fillStyle = g;
+  x.beginPath(); x.ellipse(W / 2, cy, 26, 8, 0, 0, TAU); x.fill();
+  x.strokeStyle = 'rgba(40,34,28,0.8)'; x.lineWidth = 1.4; x.stroke();
+  x.fillStyle = '#93806a';
+  x.beginPath(); x.ellipse(W / 2 - 24, cy, 4.5, 7, 0, 0, TAU); x.fill();
+  x.strokeStyle = 'rgba(40,34,28,0.7)'; x.lineWidth = 1; x.stroke();
+  x.strokeStyle = '#5f5040'; x.lineWidth = 3; x.lineCap = 'round';
+  x.beginPath(); x.moveTo(W / 2 + 14, cy - 4); x.lineTo(W / 2 + 24, cy - 12); x.stroke();
+  x.strokeStyle = 'rgba(40,34,28,0.35)'; x.lineWidth = 1;
+  for (let i = 0; i < 4; i++){
+    const yy = cy - 4 + i * 2.4;
+    x.beginPath(); x.moveTo(W / 2 - 16 + i * 3, yy); x.lineTo(W / 2 + 14, yy + 1); x.stroke();
+  }
+  return { c, anchor: [W / 2, H - 2] };
 }
 function drawBush(v){
   const rnd = mulberry32(v * 71 + 9);
@@ -388,29 +467,33 @@ function drawStiltHouse(){
 
 /* ---------------- buildings ---------------- */
 function isoBuilding(opt){
-  const { fw, fh, wallH, roofH, wallL = '#8a857c', wallR = '#7b766d', thatch = PAL.thatch,
-          doorAt = 'L', winUps = 0, extra } = opt;
+  const { fw, fh, wallH, roofH, wallL = '#9a9080', wallR = '#897f6f', thatch = PAL.thatch,
+          doorAt = 'L', winUps = 0, extra, chamfer = 0, annex = null } = opt;
   const P = (wx, wy, z = 0) => [ (wx - wy) * 32, (wx + wy) * 16 - z ];
-  const R0 = [fw * 0.14, fh / 2, wallH + roofH], R1 = [fw * 0.86, fh / 2, wallH + roofH];
+  const jr = mulberry32(fw * 7 + fh * 13 + wallH);
+  const ridgeShift = (jr() - 0.5) * fw * 0.12;      // ridge is never dead-centre
+  const R0 = [fw * 0.14 + ridgeShift, fh / 2, wallH + roofH], R1 = [fw * 0.86 + ridgeShift * 0.6, fh / 2, wallH + roofH];
   const corners = [];
   for (const [ax, ay] of [[0,0],[fw,0],[fw,fh],[0,fh]]) for (const z of [0, wallH, wallH + roofH + 6]) corners.push(P(ax, ay, z));
+  if (annex) for (const [ax, ay] of [[annex.x, annex.y],[annex.x+annex.w, annex.y],[annex.x+annex.w, annex.y+annex.h],[annex.x, annex.y+annex.h]])
+    for (const z of [0, annex.wallH, annex.wallH + annex.roofH + 6]) corners.push(P(ax, ay, z));
   corners.push(P(R0[0], R0[1], R0[2]), P(R1[0], R1[1], R1[2]));
   const xs = corners.map(p => p[0]), ys = corners.map(p => p[1]);
   const minx = Math.min(...xs) - 20, miny = Math.min(...ys) - 20;
   const c = cv(Math.max(...xs) - minx + 20, Math.max(...ys) - miny + 24);
   const x = c.getContext('2d');
   const B = (wx, wy, z = 0) => { const p = P(wx, wy, z); return [p[0] - minx, p[1] - miny]; };
-  const wall = (a, b, col, shade) => {
-    const [x1, y1] = B(a[0], a[1], wallH), [x2, y2] = B(b[0], b[1], wallH);
+  const wall = (a, b, col, shade, topH = wallH) => {
+    const [x1, y1] = B(a[0], a[1], topH), [x2, y2] = B(b[0], b[1], topH);
     const [x3, y3] = B(b[0], b[1], 0), [x4, y4] = B(a[0], a[1], 0);
     poly(x, [[x1, y1], [x2, y2], [x3, y3], [x4, y4]]);
     const g = x.createLinearGradient(0, y1, 0, y3);
     g.addColorStop(0, col); g.addColorStop(1, shade);
     x.fillStyle = g; x.fill();
     x.strokeStyle = 'rgba(38,34,28,0.75)'; x.lineWidth = 1.6; x.stroke();
-    // stone courses
-    x.strokeStyle = 'rgba(56,52,46,0.4)'; x.lineWidth = 1;
-    const rows = Math.max(3, Math.floor(wallH / 14));
+    // stone courses (soft — must not read as a screen grid)
+    x.strokeStyle = 'rgba(56,52,46,0.22)'; x.lineWidth = 1;
+    const rows = Math.max(3, Math.floor(wallH / 16));
     for (let i = 1; i < rows; i++){
       const t = i / rows;
       x.beginPath();
@@ -418,8 +501,8 @@ function isoBuilding(opt){
       x.lineTo(x2 + (x3 - x2) * t, y2 + (y3 - y2) * t);
       x.stroke();
     }
-    for (let i = 1; i < 6; i++){
-      const t = i / 6;
+    for (let i = 1; i < 3; i++){
+      const t = i / 3;
       x.beginPath();
       x.moveTo(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
       x.lineTo(x4 + (x3 - x4) * t, y4 + (y3 - y4) * t);
@@ -428,8 +511,11 @@ function isoBuilding(opt){
     return { x1, y1, x2, y2, x3, y3, x4, y4 };
   };
   // walls: left-front (y=fh), right-front (x=fw)
-  const wL = wall([0, fh], [fw, fh], wallL, '#6e6960');
-  const wR = wall([fw, 0], [fw, fh], wallR, '#5f5b53');
+  const chm = chamfer;                            // chamfered front corners
+  const wL = wall(chm > 0 ? [chm, fh] : [0, fh], [fw, fh], wallL, '#7b7264');
+  if (chm > 0) wall([0, fh - chm], [chm, fh], wallL, '#6f6759');
+  const wR = wall(chm > 0 ? [fw, chm] : [fw, 0], [fw, fh], wallR, '#6b6357');
+  if (chm > 0) wall([fw - chm, 0], [fw, chm], wallR, '#5f584d');
   // door
   const dp = doorAt === 'L'
     ? (() => { const p = B(fw * 0.55, fh, 0); return p; })()
@@ -451,44 +537,80 @@ function isoBuilding(opt){
     x.beginPath(); x.moveTo(p[0] - w / 2, p[1] - h / 2); x.lineTo(p[0] + w / 2, p[1] - h / 2); x.stroke();
     wins.push([p[0], p[1] - h / 2]);
   };
-  mkWin(B(fw * 0.22, fh, 0), 15, 15);
+  mkWin(B(Math.max(fw * 0.22, (chm || 0) + 0.45), fh, 0), 15, 15);
   mkWin(B(fw, fh * 0.7, 0), 14, 14);
   if (winUps){
     mkWin(B(fw * 0.3, fh, wallH * 0.55), 13, 13);
     mkWin(B(fw * 0.75, fh, wallH * 0.55), 13, 13);
   }
-  // roof (thatch): south trapezoid + east triangle
-  const roofQuad = (a, b, cc, d, col) => {
-    poly(x, [B(a[0], a[1], a[2] ?? wallH), B(b[0], b[1], b[2] ?? wallH), B(cc[0], cc[1], cc[2] ?? wallH), B(d[0], d[1], d[2] ?? wallH)]);
-    x.fillStyle = col; x.fill();
+  // roof (thatch): flared overhang, jagged eave lip, three-tone band
+  const OV = 0.26;                               // eave overhang in tiles
+  const flare = p => {
+    const dx = p[0] - fw / 2, dy = p[1] - fh / 2, l = Math.hypot(dx, dy) || 1;
+    return [p[0] + dx / l * OV, p[1] + dy / l * OV];
+  };
+  const roofFace = (base, apexes, col) => {
+    const pts = [...base.map(p => [p[0], p[1], p[2] ?? wallH]), ...apexes];
+    const sp = pts.map(p => B(p[0], p[1], p[2]));
+    poly(x, sp);
+    const ys = sp.map(p => p[1]);
+    const g = x.createLinearGradient(0, Math.min(...ys), 0, Math.max(...ys));
+    g.addColorStop(0, PAL.thatchLight); g.addColorStop(0.5, col); g.addColorStop(1, PAL.thatchDark);
+    x.fillStyle = g; x.fill();
     x.strokeStyle = 'rgba(48,42,32,0.8)'; x.lineWidth = 1.6; x.stroke();
     // straw strokes
     x.save(); x.clip();
-    const rnd = mulberry32(fw * 7 + fh * 13 + wallH);
-    for (let i = 0; i < 90; i++){
-      const t = rnd();
-      const sx2 = B(a[0], a[1], a[2] ?? wallH)[0] + (B(d[0], d[1], d[2] ?? wallH)[0] - B(a[0], a[1], a[2] ?? wallH)[0]) * rnd();
-      const sy2 = B(a[0], a[1], a[2] ?? wallH)[1] - rnd() * 26;
-      x.strokeStyle = rnd() > 0.5 ? 'rgba(200,188,150,0.35)' : 'rgba(90,80,60,0.35)';
+    const xs2 = sp.map(p => p[0]);
+    const x0 = Math.min(...xs2), x1 = Math.max(...xs2), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    for (let i = 0; i < 70; i++){
+      const sx2 = x0 + jr() * (x1 - x0);
+      const sy2 = y0 + jr() * (y1 - y0);
+      x.strokeStyle = jr() > 0.5 ? 'rgba(200,188,150,0.35)' : 'rgba(90,80,60,0.35)';
       x.lineWidth = 1;
-      x.beginPath(); x.moveTo(sx2, sy2); x.lineTo(sx2 + (rnd() - 0.5) * 4, sy2 + 6 + rnd() * 6); x.stroke();
+      x.beginPath(); x.moveTo(sx2, sy2); x.lineTo(sx2 + (jr() - 0.5) * 4, sy2 + 6 + jr() * 6); x.stroke();
     }
     x.restore();
+    // jagged eave lip along the visible base edge
+    const b0 = B(base[0][0], base[0][1], base[0][2] ?? wallH);
+    const bN = B(base[base.length - 1][0], base[base.length - 1][1], base[base.length - 1][2] ?? wallH);
+    const segs = Math.max(4, Math.round(Math.hypot(bN[0] - b0[0], bN[1] - b0[1]) / 7));
+    x.fillStyle = PAL.thatchDark;
+    for (let i = 0; i < segs; i++){
+      const t0 = i / segs, t1 = (i + 1) / segs, tm = (t0 + t1) / 2;
+      const p0 = [b0[0] + (bN[0] - b0[0]) * t0, b0[1] + (bN[1] - b0[1]) * t0];
+      const p1 = [b0[0] + (bN[0] - b0[0]) * t1, b0[1] + (bN[1] - b0[1]) * t1];
+      const pm = [b0[0] + (bN[0] - b0[0]) * tm, b0[1] + (bN[1] - b0[1]) * tm + 4];
+      poly(x, [p0, p1, pm]); x.fill();
+    }
   };
-  roofQuad([0, fh], [fw, fh], R1, R0, thatch);
-  poly(x, [B(fw, 0, wallH), B(fw, fh, wallH), B(R1[0], R1[1], R1[2])]);
-  x.fillStyle = PAL.thatchDark; x.fill();
-  x.strokeStyle = 'rgba(48,42,32,0.8)'; x.lineWidth = 1.6; x.stroke();
+  const southBase = (chm > 0 ? [[0, fh - chm], [chm, fh]] : [[0, fh]]).concat([[fw, fh]]).map(flare);
+  roofFace(southBase, [R1, R0], thatch);
+  const eastBase = (chm > 0 ? [[fw - chm, 0], [fw, chm]] : [[fw, 0]]).concat([[fw, fh]]).map(flare);
+  roofFace(eastBase, [R1], PAL.thatchDark);
   // ridge cap
   const [rx1, ry1] = B(R0[0], R0[1], R0[2]), [rx2, ry2] = B(R1[0], R1[1], R1[2]);
   strokeSeg(x, rx1, ry1, rx2, ry2, 5, '#7c7059');
   strokeSeg(x, rx1, ry1 - 2, rx2, ry2 - 2, 2, '#94866c');
   // chimney
-  const ch = B(fw * 0.3, fh * 0.35, 0);
-  const chT = B(fw * 0.3, fh * 0.35, wallH + roofH + 26);
+  const chP = [fw * 0.16, fh * 0.82];             // chimney hugs the eave, never centred
+  const ch = B(chP[0], chP[1], 0);
+  const chT = B(chP[0], chP[1], wallH + roofH + 26);
   x.fillStyle = '#6f6a62'; x.fillRect(chT[0] - 8, chT[1] - 4, 16, 34);
   x.strokeStyle = 'rgba(40,36,32,0.8)'; x.lineWidth = 1.5; x.strokeRect(chT[0] - 8, chT[1] - 4, 16, 34);
   x.fillStyle = '#3a3630'; x.fillRect(chT[0] - 8, chT[1] - 4, 16, 5);
+  // attached annex — breaks the box silhouette (side fixed per cottage variant)
+  if (annex){
+    const { x: ax, y: ay, w: aw, h: ah, wallH: aH, roofH: aRH } = annex;
+    wall([ax, ay + ah], [ax + aw, ay + ah], wallL, '#7b7264', aH);      // south face
+    if (ax + aw > fw) wall([ax + aw, ay], [ax + aw, ay + ah], wallR, '#6b6357', aH); // east face only on east side
+    const aR0 = [ax + aw * 0.16, ay + ah / 2, aH + aRH], aR1 = [ax + aw * 0.84, ay + ah / 2, aH + aRH];
+    poly(x, [B(ax, ay + ah, aH), B(ax + aw, ay + ah, aH), B(aR1[0], aR1[1], aR1[2]), B(aR0[0], aR0[1], aR0[2])]);
+    x.fillStyle = thatch; x.fill();
+    x.strokeStyle = 'rgba(48,42,32,0.8)'; x.lineWidth = 1.4; x.stroke();
+    poly(x, [B(ax + aw, ay, aH), B(ax + aw, ay + ah, aH), B(aR1[0], aR1[1], aR1[2])]);
+    x.fillStyle = PAL.thatchDark; x.fill();
+    x.strokeStyle = 'rgba(48,42,32,0.8)'; x.lineWidth = 1.4; x.stroke();
+  }
   if (extra) extra(x, B, { wins, chimney: [chT[0], chT[1]] });
   return {
     c,
@@ -502,7 +624,7 @@ function isoBuilding(opt){
 function drawInn(){
   return isoBuilding({
     fw: 5, fh: 4, wallH: 66, roofH: 52,
-    wallL: '#8f857a', wallR: '#7f766b', thatch: PAL.thatch,
+    wallL: '#a39781', wallR: '#918674', thatch: PAL.thatch,
     doorAt: 'L', winUps: 1,
     extra(x, B){
       // hanging sign
@@ -521,7 +643,7 @@ function drawInn(){
 function drawForge(){
   return isoBuilding({
     fw: 4, fh: 3, wallH: 54, roofH: 34,
-    wallL: '#7e7469', wallR: '#6e655b', thatch: '#8f8268',
+    wallL: '#8a7f6e', wallR: '#7a7060', thatch: '#8f8268',
     doorAt: 'L',
     extra(x, B){
       // open furnace mouth (left-front) with ember bed
@@ -582,11 +704,16 @@ function drawStall(){
 function drawCottage(v){
   const rnd = mulberry32(v * 19 + 3);
   const wallH = 48 + Math.floor(rnd() * 10);
+  const fw = 3, fh = 3;
+  const annex = v % 2 === 0                                              // deterministic side (world solids match)
+    ? { x: fw, y: fh - 1, w: 1, h: 1, wallH: Math.round(wallH * 0.55), roofH: 22 }
+    : { x: -1, y: fh - 1, w: 1, h: 1, wallH: Math.round(wallH * 0.55), roofH: 22 };
   return isoBuilding({
-    fw: 3, fh: 3, wallH, roofH: 40 + Math.floor(rnd() * 8),
-    wallL: rnd() > 0.5 ? '#8a857c' : '#948b7d', wallR: '#78736a',
+    fw, fh, wallH, roofH: 40 + Math.floor(rnd() * 8),
+    wallL: rnd() > 0.5 ? '#9d9382' : '#a79d8a', wallR: '#877d6d',
     thatch: rnd() > 0.5 ? PAL.thatch : PAL.thatchDark,
     doorAt: rnd() > 0.5 ? 'L' : 'R',
+    chamfer: 0.7, annex,
   });
 }
 function drawHut(){ // hermit turf hut
@@ -787,7 +914,7 @@ export function initTextures(){
   if (TEX.ready) return;
   for (const k of ['ash', 'grass', 'cobble', 'road', 'dirt', 'shore', 'plank', 'water']){
     TEX.tiles[k] = [];
-    const n = k === 'water' ? 3 : 4;
+    const n = k === 'water' ? 3 : 6;   // more variants → less visible repetition
     for (let v = 0; v < n; v++) TEX.tiles[k].push(makeTile(k, v));
   }
   const put = (name, fn) => { TEX.props[name] = fn; };
@@ -802,6 +929,8 @@ export function initTextures(){
   put('crates', drawCrateStack); put('barrel', drawBarrel);
   put('laundry', drawLaundry); put('reeds', drawReeds); put('boat', drawBoat);
   put('stiltHouse', drawStiltHouse);
+  put('tuft0', () => drawTuft(0)); put('tuft1', () => drawTuft(1));
+  put('log', drawLog);
   TEX.buildings.cottage0 = drawCottage(0); TEX.buildings.cottage1 = drawCottage(1);
   TEX.buildings.cottage2 = drawCottage(2); TEX.buildings.cottage3 = drawCottage(3);
   TEX.buildings.inn = drawInn();

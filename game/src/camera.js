@@ -11,9 +11,17 @@ export const Cam = {
   w: 0, h: 0,
 
   follow(tx, ty, dt){
-    const k = 1 - Math.pow(0.0008, dt);
-    this.cx = lerp(this.cx, tx + this.leadX, k);
-    this.cy = lerp(this.cy, ty + this.leadY, k);
+    // Hollowback-style calm framing: deadzone + gentle ease (no jittery swing)
+    const gx = tx + this.leadX, gy = ty + this.leadY;
+    const dx = gx - this.cx, dy = gy - this.cy;
+    const d = Math.hypot(dx, dy);
+    const DZ = 1.25;
+    if (d > DZ){
+      const k = 1 - Math.pow(0.012, dt);
+      const step = (d - DZ) * k;
+      this.cx += dx / d * step;
+      this.cy += dy / d * step;
+    }
     this.zoom = lerp(this.zoom, this.tzoom, 1 - Math.pow(0.002, dt));
     if (this.shakeT > 0) this.shakeT -= dt;
   },

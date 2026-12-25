@@ -1,6 +1,6 @@
 // ASHBOOM — world: terrain generation, village layout, props, lights, collision, route.
 
-import { CFG, hash2, vnoise, mulberry32, dist } from './config.js';
+import { CFG, STYLE, hash2, vnoise, mulberry32, dist } from './config.js';
 import { proj } from './iso.js';
 import { TEX } from './textures.js';
 
@@ -96,7 +96,9 @@ export const World = {
         // keep cobble under village houses
       }
       solidRect(tx, ty, fw, fh);
-      const tex = TEX.buildings[kind === 'cottage' ? 'cottage' + (this.buildings.length % 4) : kind];
+      const vi = kind === 'cottage' ? this.buildings.length % 4 : -1;
+      if (vi >= 0) solidRect(vi % 2 === 0 ? tx + fw : tx - 1, ty + fh - 1, 1, 1); // annex footprint
+      const tex = TEX.buildings[vi >= 0 ? 'cottage' + vi : kind];
       const b = { kind, tx, ty, fw, fh, tex, front, depth: tx + fw / 2 + ty + fh / 2 };
       // window lights (absolute projected px)
       if (tex.wins) for (const w of tex.wins){
@@ -178,14 +180,20 @@ export const World = {
       const dens = vnoise(x * 0.09 + 9, y * 0.09 + 3);
       const h = hash2(x * 13 + 1, y * 17 + 5);
       if (this.tiles[idx(x, y)] === T.WATER || this.tiles[idx(x, y)] === T.SHORE) continue;
-      if (dens > 0.60 && h < 0.34){
+      if (dens > 0.565 && h < 0.40){
         const kind = (x > 138 && hash2(x, y + 99) < 0.55) ? 'tree' : 'tree';
         addProp(kind, x, y, { solid: true });
         if (x > 138 && hash2(x, y) < 0.4) this.props[this.props.length - 1].petrified = true;
-      } else if (dens > 0.66 && h > 0.9){
+      } else if (dens > 0.64 && h > 0.885){
         addProp('rock', x, y, { solid: true });
       } else if (this.tiles[idx(x, y)] === T.GRASS && h < 0.014){
         this.bushes.push({ x, y, ready: false, variant: (x + y) % 2 });
+      } else if (this.tiles[idx(x, y)] === T.GRASS && dens > 0.45 && h > 0.62 && h < 0.72){
+        addProp('tuft' + ((x + y) % 2), x, y, {});
+      } else if (this.tiles[idx(x, y)] !== T.WATER && dens > 0.5 && h > 0.955){
+        addProp('log', x, y, {});
+      } else if (this.tiles[idx(x, y)] !== T.WATER && h > 0.93 && h < 0.955 && distRoad(x, y) < 4.5){
+        addProp(h > 0.945 ? 'rock' : 'tuft' + ((x + y) % 2), x, y, {});
       }
     }
     // petrified swap: east side uses pale trees
@@ -207,6 +215,20 @@ export const World = {
     for (const [bx, by] of [[19,61],[31,76],[36,66],[40,58],[12,64],[34,76]])
       this.bushes.push({ x: bx, y: by, ready: false, variant: (bx + by) % 2 });
 
+    // Worldroot grove dressing — the goal must feel attended, not empty
+    for (let y = 57; y <= 89; y++) for (let x = 153; x <= 187; x++){
+      if (!inB(x, y) || this.solid[idx(x, y)]) continue;
+      const t = this.tiles[idx(x, y)];
+      if (t === T.WATER) continue;
+      const dr = dist(x + 0.5, y + 0.5, this.worldroot.x + 1.5, this.worldroot.y + 1.5);
+      if (dr < 4.5 || dr > 13.5) continue;
+      const h = hash2(x * 7 + 3, y * 11 + 19);
+      if (h < 0.045) addProp('rock', x, y, { solid: true });
+      else if (h < 0.07) addProp('log', x, y, {});
+      else if (h < 0.115) addProp('tuft' + ((x + y) % 2), x, y, {});
+      else if (h < 0.135) addProp('petrified' + ((x + y) % 2), x, y, { solid: true, petrified: true });
+    }
+
     // framing trees near the village
     for (const [tx, ty] of [[10,63],[11,81],[33,63],[36,77],[6,69],[7,79],[37,71],[9,58],[31,58]])
       addProp('tree', tx, ty, { solid: true });
@@ -220,6 +242,8 @@ export const World = {
     // fences around fields + village edge
     for (let x = 13; x <= 21; x++){ addProp('fenceX', x, 80, { solid: false }); }
     for (let y = 80; y <= 86; y++){ addProp('fenceY', 12, y, { solid: false }); }
+    for (let x = 13; x <= 20; x++){ addProp('fenceX', x, 86, { solid: false }); }  // close the pen
+    for (let y = 82; y <= 86; y++){ addProp('fenceY', 21, y, { solid: false }); }  // entry stays open top
 
     // village clutter
     addProp('well', 23, 71, { solid: true }); this.solid[idx(23, 71)] = 1;
@@ -228,6 +252,22 @@ export const World = {
     addProp('crates', 31, 72, {});
     addProp('barrel', 25, 62, {});
     addProp('barrel', 32, 66, {});
+    // extra lived-in detail
+    addProp('laundry', 33, 70, {});
+    addProp('crates', 19, 75, {});
+    addProp('crates', 32, 64, {});
+    addProp('barrel', 14, 74, {});
+    addProp('barrel', 29, 80, {});
+    addProp('bush', 18, 62, {});
+    addProp('bush', 34, 74, {});
+    addProp('bush', 13, 77, {});
+    addProp('bush', 30, 77, {});
+    addProp('bush', 24, 64, {});
+    addProp('rock', 16, 68, {});
+    addProp('rock', 35, 69, {});
+    // flower-ish pebbles + a reading of paths: small tufts along the square
+    addProp('bush', 28, 71, {});
+    addProp('bush', 20, 73, {});
     addProp('campfire', 89, 98, {});
     addProp('boat', 91, 105, {});
     addProp('crates', 85, 99, {});
@@ -338,6 +378,15 @@ export const World = {
     if (item.b){
       const b = item.b;
       const [px, py] = proj(b.tx, b.ty);
+      // ground contact shadow (STYLE: light top-left → shadow bottom-right)
+      ctx.globalAlpha = STYLE.shadowA;
+      ctx.fillStyle = '#26241e';
+      ctx.beginPath();
+      ctx.ellipse(px + (b.fw - b.fh) * 16 + STYLE.shadow[0] + 1,
+                  py + (b.fw + b.fh) * 8 + STYLE.shadow[1] + 1,
+                  (b.fw + b.fh) * 13, (b.fw + b.fh) * 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
       ctx.drawImage(b.tex.c, px - b.tex.offset[0], py - b.tex.offset[1]);
       return;
     }
@@ -350,6 +399,20 @@ export const World = {
       const sp = p.spNight || p.sp;
       ctx.drawImage(sp.c, px - sp.anchor[0], py - sp.anchor[1]);
       return;
+    }
+    // contact shadow (STYLE: top-left light → bottom-right shadow)
+    const shR = p.kind === 'tree' || p.kind.startsWith('petrified') ? [15, 6.5]
+              : p.kind === 'rock' ? [10, 5]
+              : p.kind === 'log' ? [24, 8]
+              : (p.kind === 'crates' || p.kind === 'barrel') ? [11, 5]
+              : p.kind === 'bush' ? [13, 6] : null;
+    if (shR){
+      ctx.globalAlpha = STYLE.shadowA;
+      ctx.fillStyle = '#26241e';
+      ctx.beginPath();
+      ctx.ellipse(px + STYLE.shadow[0], py + STYLE.shadow[1], shR[0], shR[1], 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
     }
     // gentle wind sway on organic props
     if (p.kind === 'tree' || p.kind === 'laundry' || p.kind === 'reeds'){
@@ -369,9 +432,13 @@ export const World = {
       for (let x = view.x0; x <= view.x1; x++){
         const t = this.tiles[y * this.W + x];
         const arr = TEX.tiles[TK[t]];
-        const v = (hash2(x * 5 + 1, y * 3 + 7) * arr.length) | 0;
+        // smooth-noise patches (0.72) + hash jitter (0.28) — organic, never checkerboard
+        const patch = vnoise(x * 0.13 + 5, y * 0.13 + 9);
+        const jit = hash2(x * 5 + 1, y * 3 + 7);
+        const v = Math.min(arr.length - 1, ((patch * 0.72 + jit * 0.28) * arr.length) | 0);
         const [px, py] = proj(x, y);
-        ctx.drawImage(arr[v], px - 32, py - 16);
+        const S = 1.05;   // slight overlap hides antialias seams between tiles
+        ctx.drawImage(arr[v], px - 32 * S, py - 16 * S, 64 * S, 32 * S);
       }
     }
   },

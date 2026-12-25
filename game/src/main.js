@@ -78,7 +78,8 @@ function update(dt, t){
   HUD.update(dt);
 
   if (G.state === 'title'){
-    Cam.leadX = 0; Cam.leadY = 0; Cam.tzoom = 1;
+    Cam.leadX = 0; Cam.leadY = 0;
+    Cam.zoom = Cam.tzoom = 0.94;
     Cam.cx = 24 + Math.cos(t * 0.08) * 4;
     Cam.cy = 74 + Math.sin(t * 0.06) * 2.5;
     const startRun = () => {
@@ -215,10 +216,16 @@ function update(dt, t){
   // camera
   const target = Player.attach === 'ride' || Player.attach === 'platform' || Player.attach === 'climb'
     ? Boma : Player;
-  Cam.leadX = Math.cos(aimAngle) * 1.3;
-  Cam.leadY = Math.sin(aimAngle) * 1.3;
-  Cam.tzoom = Player.attach === 'ride' ? 0.87 : 1;
-  Cam.follow(target.x, target.y, dt);
+  // keep both Sorrel and Boma framed when on foot (the beast is always visible)
+  let camX = target.x, camY = target.y;
+  if (Player.attach === null && dist(Player.x, Player.y, Boma.x, Boma.y) < 16){
+    camX = lerp(Player.x, Boma.x, 0.35);
+    camY = lerp(Player.y, Boma.y, 0.35);
+  }
+  Cam.leadX = Math.cos(aimAngle) * 0.8;
+  Cam.leadY = Math.sin(aimAngle) * 0.8;
+  Cam.tzoom = Player.attach === 'ride' ? 0.85 : 0.94;
+  Cam.follow(camX, camY, dt);
 
   computePrompt();
 }
@@ -550,7 +557,7 @@ function render(t){
 
   list.sort((a, b) => a.d - b.d);
   for (const it of list){
-    if (it.b) World.drawStatic(ctx, it, t);
+    if (it.b || it.p) World.drawStatic(ctx, it, t);   // b=building, p=prop (trees/rocks/logs/tufts)
     else if (it.bush) drawWorldBush(it.bush, t);
     else if (it.npc || it.dog) NPCs.drawItem(ctx, it, t);
     else if (it.bird || it.crow || it.fish) Critters.drawItem(ctx, it, t);
@@ -660,5 +667,8 @@ function frame(now){
 // cache bush sprites once textures exist
 initTextures();
 bushSprites = [TEX.props.bush0(), TEX.props.bush1()];
+
+// dev hook — deterministic staging for screenshot gates (test/gate-shots.mjs)
+try { window.__ab = { Player, Boma, Time, World, Cam, HUD, Surv }; } catch {}
 
 boot();

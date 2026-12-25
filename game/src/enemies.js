@@ -255,8 +255,8 @@ export const Enemies = {
         const hx = front * 9 - 2, hy = bodyY + 2;
         const foot = [hx + sw, 0];
         const knee = ik2(hx, hy, foot[0], foot[1], 8, 7, front);
-        limb(ctx, hx, hy, knee[0], knee[1], 3, 2.2, '#3d3d45', '#2a2a31');
-        limb(ctx, knee[0], knee[1], foot[0], foot[1], 2.2, 1.8, '#3d3d45', '#2a2a31');
+        limb(ctx, hx, hy, knee[0], knee[1], 3, 2.2, '#2c2d35', '#1e1f25');
+        limb(ctx, knee[0], knee[1], foot[0], foot[1], 2.2, 1.8, '#2c2d35', '#1e1f25');
       }
     }
 
@@ -280,8 +280,8 @@ export const Enemies = {
         const hx = front * 9 + 2, hy = bodyY + 3;
         const foot = [hx + sw, 0];
         const knee = ik2(hx, hy, foot[0], foot[1], 8, 7, front);
-        limb(ctx, hx, hy, knee[0], knee[1], 3.4, 2.6, '#4a4a52', '#2a2a31');
-        limb(ctx, knee[0], knee[1], foot[0], foot[1], 2.6, 2, '#4a4a52', '#2a2a31');
+        limb(ctx, hx, hy, knee[0], knee[1], 3.4, 2.6, '#2c2d35', '#1e1f25');
+        limb(ctx, knee[0], knee[1], foot[0], foot[1], 2.6, 2, '#2c2d35', '#1e1f25');
         ctx.beginPath(); ctx.ellipse(foot[0], foot[1], 3, 2, 0, 0, TAU);
         ctx.fillStyle = '#3a3a42'; ctx.fill();
       }

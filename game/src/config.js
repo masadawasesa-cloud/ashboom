@@ -1,10 +1,10 @@
 // ASHBOOM — global configuration: tuning constants (GDD §17-D), palette, RNG helpers.
 
 export const PAL = {
-  ash:'#8d8a84', ashDark:'#7a7770', ashLight:'#9b9891',
-  grass:'#9a9484', grassDark:'#867f70',
-  road:'#b0a99a', cobble:'#9c968a', cobbleDark:'#8a847a',
-  dirt:'#8f8477', shore:'#a39a8a',
+  ash:'#8f8a7f', ashDark:'#7c776b', ashLight:'#9e988c',
+  grass:'#9e987f', grassDark:'#8a836a',
+  road:'#b6ab93', cobble:'#a29a87', cobbleDark:'#908876',
+  dirt:'#958771', shore:'#a89d84',
   water:'#6f7d85', waterDeep:'#5d6a72', waterLight:'#82919a',
   stone:'#8a857c', stoneDark:'#6f6a62', stoneLight:'#a09a90',
   thatch:'#a89a7e', thatchDark:'#8f8268', thatchLight:'#bcb094',
@@ -17,9 +17,18 @@ export const PAL = {
   hair:'#6b4a33', boots:'#4d4238',
   text:'#ece7dd', textDim:'#b7b1a6', panel:'rgba(22,20,17,0.84)',
   hp:'#d05a4e', hunger:'#e0a24b', thirst:'#6fa8c9', fatigue:'#9a7fc0', leaf:'#8fbf6f',
-  wolfFur:'#4a4a52', wolfDark:'#33333b', wolfLight:'#5d5d68', wolfEye:'#d8e6ff',
+  wolfFur:'#33343d', wolfDark:'#23242b', wolfLight:'#4a4b56', wolfEye:'#e8f2ff',
   mothWing:'#8a8177', mothEye:'#ffb347',
   crawlerShell:'#9a8f80', crawlerDark:'#6e645a',
+};
+
+// Visual discipline tokens (ART-BIBLE v2) — import these, never hardcode.
+export const STYLE = {
+  light: 'TL',              // light comes from top-left, everywhere
+  shadow: [3, 2],           // contact-shadow offset (dx, dy) in px
+  shadowA: 0.30,            // contact-shadow alpha
+  lineDetail: 1,            // interior detail strokes
+  lineSil: 2,               // silhouette strokes
 };
 
 export const CFG = {
